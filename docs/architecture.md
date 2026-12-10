@@ -230,6 +230,7 @@ Redis ←────────────────── tasks.py
 |------|------|
 | `backend/app/core/arq.py` | Redis connection + pool |
 | `backend/app/worker/worker.py` | WorkerSettings (register functions) |
+| `backend/app/worker/retries.py` | Bounded retries (`with_retries`) |
 | `backend/app/worker/tasks.py` | Generic + app-specific tasks |
 
 Dev: worker runs on host via `arq app.worker.worker.WorkerSettings` (full runtime only).
@@ -262,7 +263,7 @@ Fast-Native intentionally uses the **simple approach**: services raise `HTTPExce
 | Application code | `logging.getLogger(__name__)` |
 | Business errors (not found, forbidden, validation) | `HTTPException` in **service** layer |
 | Auth failures | `HTTPException` in deps/routers |
-| Worker tasks | Log + ARQ retry via `max_tries` |
+| Worker tasks | Retried 3 times (`with_retries`), then logged and dropped |
 | Startup / prestart | `logging` in `backend_pre_start.py`, `initial_data.py` |
 | Unexpected exceptions | FastAPI default 500 handling |
 

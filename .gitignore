@@ -21,3 +21,5 @@ frontend/.svelte-kit/
 frontend/build/
 .DS_Store
 letsencrypt/
+# Nightly database dumps (compose.yml, service db-backup).
+/backups/

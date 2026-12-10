@@ -51,20 +51,3 @@ def cache_delete(*keys: str) -> int:
         return int(client.delete(*keys))
     except (RedisError, OSError, TimeoutError):
         return 0
-
-
-def cache_delete_prefix(prefix: str) -> int:
-    """Delete keys matching ``prefix*`` via SCAN (safe for production)."""
-    if not prefix:
-        return 0
-    client = try_get_redis()
-    if client is None:
-        return 0
-    deleted = 0
-    pattern = f"{prefix}*"
-    try:
-        for key in client.scan_iter(match=pattern, count=200):
-            deleted += int(client.delete(key))
-    except (RedisError, OSError, TimeoutError):
-        return deleted
-    return deleted

@@ -1,5 +1,3 @@
-import secrets
-import warnings
 from pathlib import Path
 from typing import Annotated, Any, Literal
 from urllib.parse import quote
@@ -8,6 +6,7 @@ from pydantic import (
     AnyUrl,
     BeforeValidator,
     EmailStr,
+    Field,
     HttpUrl,
     PostgresDsn,
     computed_field,
@@ -28,19 +27,33 @@ def parse_cors(v: Any) -> list[str] | str:
 # backend/app/core/config.py → fast-svelte/.env
 _ENV_FILE = str(Path(__file__).resolve().parents[3] / ".env")
 
+# Secrets that ship in this repository, so everyone who has read it knows them.
+_PLACEHOLDER_SECRETS = {
+    "changethis",
+    "change-me",
+    "local-dev-only-replace-with-secrets-token-urlsafe-32",
+}
+_PLACEHOLDER_PASSWORDS = {"changethis", "change-me", "Admin@1234"}
+_SECRET_KEY_MIN_LENGTH = 32
+
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
         env_file=_ENV_FILE,
         env_ignore_empty=True,
         extra="ignore",
+        # A refused start must not print the secrets it was given into the log.
+        hide_input_in_errors=True,
     )
 
     API_V1_STR: str = "/api/v1"
-    SECRET_KEY: str = secrets.token_urlsafe(32)
+    SECRET_KEY: str = "changethis"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 60 * 24 * 8
     FRONTEND_HOST: str = "http://dashboard.localhost"
-    ENVIRONMENT: Literal["local", "staging", "production"] = "local"
+    # Unset means production: a server that forgot to say where it runs gets the strict rules.
+    ENVIRONMENT: Literal["local", "staging", "production"] = "production"
+    # Publish /docs, /sdoc and the OpenAPI document outside local.
+    EXPOSE_API_DOCS: bool = False
 
     BACKEND_CORS_ORIGINS: Annotated[
         list[AnyUrl] | str, BeforeValidator(parse_cors)
@@ -61,6 +74,9 @@ class Settings(BaseSettings):
     POSTGRES_USER: str
     POSTGRES_PASSWORD: str = ""
     POSTGRES_DB: str = ""
+    POSTGRES_MAX_POOL_SIZE: int = Field(default=20, ge=1)
+    # Seconds before PostgreSQL cancels a statement. 0 means never.
+    POSTGRES_COMMAND_TIMEOUT: int = Field(default=60, ge=0)
 
     REDIS_HOST: str = "localhost"
     REDIS_PORT: int = 6379
@@ -93,25 +109,29 @@ class Settings(BaseSettings):
             path=self.POSTGRES_DB,
         )
 
-    @model_validator(mode="after")
-    def _validate_non_default_secrets(self) -> Self:
-        if self.ENVIRONMENT != "local":
-            if self.SECRET_KEY == "changethis":
-                raise ValueError("SECRET_KEY must be set in production")
-            if self.FIRST_SUPERUSER_PASSWORD == "changethis":
-                raise ValueError("FIRST_SUPERUSER_PASSWORD must be set in production")
-        return self
+    @property
+    def api_docs_enabled(self) -> bool:
+        return self.ENVIRONMENT == "local" or self.EXPOSE_API_DOCS
 
-    def _check_default_secret(self, var_name: str, value: str | None) -> None:
-        if value == "changethis":
-            message = (
-                f'The value of {var_name} is "changethis", '
-                "for security, please change it, at least for deployments."
+    @model_validator(mode="after")
+    def _refuse_public_secrets(self) -> Self:
+        """Outside local, refuse a secret that ships in this repository or is guessable."""
+        if self.ENVIRONMENT == "local":
+            return self
+        if (
+            self.SECRET_KEY in _PLACEHOLDER_SECRETS
+            or len(self.SECRET_KEY) < _SECRET_KEY_MIN_LENGTH
+        ):
+            raise ValueError(
+                "SECRET_KEY must be set to your own random value of at least "
+                f"{_SECRET_KEY_MIN_LENGTH} characters when ENVIRONMENT is {self.ENVIRONMENT}"
             )
-            if self.ENVIRONMENT == "local":
-                warnings.warn(message, stacklevel=1)
-            else:
-                raise ValueError(message)
+        if self.FIRST_SUPERUSER_PASSWORD in _PLACEHOLDER_PASSWORDS:
+            raise ValueError(
+                "FIRST_SUPERUSER_PASSWORD must be changed from the example "
+                f"when ENVIRONMENT is {self.ENVIRONMENT}"
+            )
+        return self
 
 
 settings = Settings()  # type: ignore

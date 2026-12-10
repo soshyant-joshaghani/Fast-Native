@@ -39,7 +39,10 @@ def custom_generate_unique_id(route: APIRoute) -> str:
 
 app = FastAPI(
     title=settings.PROJECT_NAME,
-    openapi_url=f"{settings.API_V1_STR}/openapi.json",
+    # With no OpenAPI URL, FastAPI serves neither the schema nor /docs.
+    openapi_url=(
+        f"{settings.API_V1_STR}/openapi.json" if settings.api_docs_enabled else None
+    ),
     docs_url="/docs",
     redoc_url=None,
     generate_unique_id_function=custom_generate_unique_id,
@@ -68,7 +71,6 @@ def custom_openapi() -> dict[str, Any]:
 app.openapi = custom_openapi  # type: ignore[method-assign]
 
 
-@app.get("/sdoc", include_in_schema=False)
 async def scalar_docs():
     return get_scalar_api_reference(
         openapi_url=app.openapi_url,
@@ -88,6 +90,10 @@ async def scalar_docs():
         agent=AgentScalarConfig(disabled=True),
         overrides=SCALAR_OVERRIDES,
     )
+
+
+if settings.api_docs_enabled:
+    app.add_api_route("/sdoc", scalar_docs, include_in_schema=False)
 
 
 if settings.all_cors_origins:

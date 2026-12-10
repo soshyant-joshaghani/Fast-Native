@@ -67,6 +67,24 @@ def test_partial_update_keeps_other_fields(client, superuser_token_headers):
 
 
 
+def test_update_only_the_title(client, superuser_token_headers):
+    create = client.post(
+        "/api/v1/sample/notes",
+        headers=superuser_token_headers,
+        json={"title": "Original", "content": "v1"},
+    )
+    note_id = create.json()["id"]
+
+    update = client.patch(
+        f"/api/v1/sample/notes/{note_id}",
+        headers=superuser_token_headers,
+        json={"title": "Renamed"},
+    )
+    assert update.status_code == 200
+    assert update.json()["title"] == "Renamed"
+    assert update.json()["content"] == "v1"
+
+
 def test_delete_note(client, superuser_token_headers):
     create = client.post(
         "/api/v1/sample/notes",

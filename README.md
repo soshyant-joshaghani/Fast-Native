@@ -294,7 +294,7 @@ __ctrl__\fast-native-ctrl.bat env
 __ctrl__\fast-native-ctrl.bat start
 ```
 
-On VM: `bash __ctrl__/remote/setup-ubuntu.sh` then `bash __ctrl__/remote/start-prod.sh`
+On VM: `bash __ctrl__/remote/setup-ubuntu.sh` then `bash __ctrl__/remote/start-prod.sh`. The first start needs `DOMAIN`, `ACME_EMAIL` and your own secrets in `.env`.
 
 Commit the installed `frontend/web` before `clone`. The server does not run `web use`.
 
@@ -334,6 +334,8 @@ Credentials from `.env` (`POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`).
 ## Environment
 
 Copy `.env.example` → `.env`. URLs and CORS in `compose.*.yml`; secrets in `.env`.
+
+`ENVIRONMENT=local` in `.env` is what makes it a development setup. Unset means `production`: no API docs, no `/private` routes, and no start with the example secrets.
 
 Default superuser: `admin@example.com` / `FIRST_SUPERUSER_PASSWORD` from `.env`.
 

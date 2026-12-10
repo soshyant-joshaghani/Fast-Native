@@ -29,6 +29,8 @@ __ctrl__\fast-native-ctrl.bat dev run all
 
 Choose Full or Slim: [runtime-profiles.md](runtime-profiles.md)
 
+`.env.example` sets `ENVIRONMENT=local`. Keep that line in your `.env`: without it the API follows production rules, so there are no API docs or `/private` routes and it refuses to start with the example secrets.
+
 ## Hot reload
 
 - **API:** uvicorn `--reload` on port 8000 (host)
@@ -101,6 +103,8 @@ Do not read `os.environ` scattered across app code — use `settings` from `core
 ## Private dev routes
 
 When `ENVIRONMENT=local`, FastAPI exposes `/api/v1/private/*` (signup without auth, job ping test). Not available in production.
+
+The API docs (`/docs`, `/sdoc`, the OpenAPI document) are served locally too, and elsewhere only with `EXPOSE_API_DOCS=true`.
 
 ## Web kit
 

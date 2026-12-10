@@ -1,0 +1,3 @@
+# Database dumps (compose.yml, service db-backup) and TLS keys never enter a build context.
+backups
+letsencrypt

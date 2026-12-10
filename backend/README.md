@@ -54,6 +54,8 @@ cd backend
 
 OpenAPI schema: `/api/v1/openapi.json`
 
+All three are served when `ENVIRONMENT=local` or `EXPOSE_API_DOCS=true`, and answer `404` otherwise.
+
 ## Docker
 
 Built from root `requirements.txt`. Prestart runs migrations + seeds `FIRST_SUPERUSER`.

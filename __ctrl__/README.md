@@ -171,6 +171,8 @@ fast-native-ctrl.bat prod backup-acme
 
 Same scripts SSH uses under `remote/`. Prefer SSH `start`/`stop` when operating the real VM from your laptop.
 
+It runs the production compose file, so `.env` needs `DOMAIN`, `ACME_EMAIL` and your own secrets first.
+
 ## Setup (ctrl tool itself)
 
 ```bat

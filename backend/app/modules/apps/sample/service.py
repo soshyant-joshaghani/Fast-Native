@@ -11,7 +11,7 @@ import uuid
 from fastapi import HTTPException
 from sqlmodel import Session
 
-from app.core.cache import cache_delete, cache_delete_prefix, cache_get, cache_set
+from app.core.cache import cache_delete, cache_get, cache_set
 from app.modules.apps.sample import repository
 from app.modules.apps.sample.models import Note
 from app.modules.apps.sample.schemas import NoteCreate, NotePublic, NoteUpdate
@@ -32,11 +32,6 @@ def _list_key(user: User) -> str:
 
 def _note_key(user: User, note_id: uuid.UUID) -> str:
     return f"{_SAMPLE_PREFIX}note:{_owner_token(user)}:{note_id}"
-
-
-def _invalidate_owner(user: User) -> None:
-    cache_delete_prefix(f"{_SAMPLE_PREFIX}list:{_owner_token(user)}")
-    cache_delete_prefix(f"{_SAMPLE_PREFIX}note:{_owner_token(user)}:")
 
 
 def _to_public(note: Note) -> NotePublic:
@@ -66,7 +61,7 @@ def create_note(session: Session, user: User, data: NoteCreate) -> NotePublic:
         data=payload,
     )
     public = _to_public(note)
-    _invalidate_owner(user)
+    cache_delete(_list_key(user))
     cache_set(
         _note_key(user, note.id),  # type: ignore[arg-type]
         public.model_dump(mode="json"),
@@ -116,7 +111,7 @@ def update_note(
     clean = NoteUpdate(**fields)
     updated = repository.update_note(session=session, note=note, data=clean)
     public = _to_public(updated)
-    _invalidate_owner(user)
+    cache_delete(_list_key(user))
     cache_set(_note_key(user, note_id), public.model_dump(mode="json"), _TTL_NOTE)
     return public
 
@@ -128,5 +123,4 @@ def delete_note(session: Session, user: User, note_id: uuid.UUID) -> None:
     if note.owner_id != user.id:
         raise HTTPException(status_code=403, detail="Not allowed to access this note")
     repository.delete_note(session=session, note=note)
-    cache_delete(_note_key(user, note_id))
-    _invalidate_owner(user)
+    cache_delete(_list_key(user), _note_key(user, note_id))

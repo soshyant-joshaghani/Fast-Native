@@ -24,6 +24,7 @@ Product-specific tasks belong in app modules but register in `WorkerSettings`.
 | `backend/app/core/arq.py` | Redis settings, `create_arq_pool()` |
 | `backend/app/worker/worker.py` | `WorkerSettings` — register task functions |
 | `backend/app/worker/tasks.py` | Task implementations |
+| `backend/app/worker/retries.py` | `with_retries()`, the bounded retries |
 
 ## Dev
 
@@ -53,11 +54,11 @@ command: ["arq", "app.worker.worker.WorkerSettings"]
 2. Register in `WorkerSettings.functions` in `worker.py`:
 
 ```python
-from arq.worker import func
+from app.worker.retries import with_retries
 from app.worker.tasks import my_task
 
 class WorkerSettings:
-    functions = [func(my_task, max_tries=3), ...]
+    functions = [with_retries(my_task), ...]
 ```
 
 3. Enqueue from a service (not router):
@@ -73,6 +74,16 @@ finally:
 ```
 
 Use the function name as the job name (ARQ default).
+
+## Failures and restarts
+
+| What happens | What the worker does |
+|--------------|----------------------|
+| A task raises, or runs longer than 5 minutes | Runs it again after 5, 25 and 125 seconds. After the fourth failure it logs the error and drops the job. |
+| The worker is stopped (a deploy) mid-task | Runs the job again as soon as a worker is back. |
+| The worker is killed or crashes mid-task | Runs the job again once ARQ's "in progress" mark expires, about six minutes later. |
+
+A job stays in Redis until it has finished or been given up, and each of these runs counts toward the four. So a job can run more than once: **make every task safe to repeat.** A job that no worker picks up within a day expires.
 
 ## Test enqueue (local only)
 

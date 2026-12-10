@@ -94,7 +94,7 @@ Fast-Native uses the **simple approach**: services raise `HTTPException` for bus
 |---------|----------|
 | Business errors (not found, forbidden, validation) | `HTTPException` in **service** layer |
 | Auth failures | `HTTPException` in deps/routers |
-| Worker task failures | Log + ARQ `max_tries` retry |
+| Worker task failures | Retried 3 times by `with_retries`, then logged and dropped |
 | Unexpected exceptions | FastAPI default 500 handling |
 
 Do **not** introduce a separate application-exception hierarchy or custom error envelope per module. Use `logging.getLogger(__name__)` for non-trivial operations.
@@ -127,6 +127,7 @@ When you add or change a table:
 ## Configuration
 
 - Secrets and credentials: `.env` (never commit secrets).
+- `ENVIRONMENT` is `production` unless the environment or `.env` says otherwise; development needs `ENVIRONMENT=local`.
 - Application settings: `backend/app/core/config.py`.
 - Frontend API URL: `PUBLIC_API_BASE_URL`, `NEXT_PUBLIC_API_BASE_URL`, or `NUXT_PUBLIC_API_BASE_URL` depending on the kit.
 - Do not scatter `os.environ` reads across the codebase.
@@ -134,7 +135,7 @@ When you add or change a table:
 ## Background jobs
 
 - ARQ + Redis is the **only** background job mechanism — do not add Celery, RQ, or parallel queue systems.
-- Register tasks in `backend/app/worker/tasks.py` and `backend/app/worker/worker.py`.
+- Write tasks in `backend/app/worker/tasks.py` and register them in `backend/app/worker/worker.py` as `with_retries(task)`. A job can run more than once, so every task must be safe to repeat.
 - Enqueue from **services** via `app.core.arq.create_arq_pool()` — not from routers.
 - **Full runtime** starts Redis + ARQ worker; **Slim** skips both (official lightweight mode).
 - Job enqueue endpoints return `503` when Redis is unavailable (expected in Slim).
@@ -143,9 +144,9 @@ See [docs/background-jobs.md](docs/background-jobs.md).
 
 ## Redis read-cache
 
-- **Must** use `app.core.cache` (`cache_get` / `cache_set` / `cache_delete_prefix`) for hot **shared/public** reads whenever Redis is reachable (full profile / production).
+- **Must** use `app.core.cache` (`cache_get` / `cache_set` / `cache_delete`) for hot **shared/public** reads whenever Redis is reachable (full profile / production).
 - Soft-degrade: if Redis is missing (slim) or unreachable, helpers no-op and services hit Postgres — no `REDIS_CACHE_ENABLED` flag.
-- Invalidate on writes (`cache_delete_prefix("<domain>:v1:")`). Canonical reference: Fast-Shop `catalog` service (`invalidate_catalog_cache`).
+- Invalidate on writes by deleting each affected key by name (`cache_delete(key, ...)`). Never delete by prefix: that scans the whole of Redis. Canonical reference: the `sample` notes service.
 - **Do not** cache auth, cart, orders, or payments.
 - The `sample` notes module **must** use `app.core.cache` (list/get + invalidate on write) — it is the canonical agent showcase when Redis is available.
 

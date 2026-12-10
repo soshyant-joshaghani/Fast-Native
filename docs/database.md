@@ -11,6 +11,17 @@ Credentials: `.env` (`POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`).
 
 Settings URI: `backend/app/core/config.py` → `CORE_SQLALCHEMY_DATABASE_URI`
 
+In production Adminer is off until you start it, and the database is dumped nightly: [deployment.md](deployment.md#database-console).
+
+## Pool and timeouts
+
+| Variable | Default | Meaning |
+|----------|---------|---------|
+| `POSTGRES_MAX_POOL_SIZE` | `20` | Most connections one process opens |
+| `POSTGRES_COMMAND_TIMEOUT` | `60` | Seconds before PostgreSQL cancels a statement; `0` for never |
+
+Alembic connects on its own, so a long migration is not cut off.
+
 ## Migrations
 
 - Alembic config: `backend/alembic.ini`

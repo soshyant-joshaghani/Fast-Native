@@ -8,7 +8,7 @@
 #   chmod +x __ctrl__/remote/setup-ubuntu.sh
 #   bash __ctrl__/remote/setup-ubuntu.sh
 #
-# Then edit compose.yml (DOMAIN, CORS) and .env (secrets), point DNS, and:
+# Then set DOMAIN, ACME_EMAIL and your own secrets in .env, point DNS, and:
 #   bash __ctrl__/remote/start-prod.sh
 #   # or: fast-native-ctrl start   (from laptop via SSH)
 
@@ -115,7 +115,6 @@ sudo ufw default allow outgoing
 sudo ufw allow OpenSSH
 sudo ufw allow 80/tcp comment 'HTTP (Traefik + ACME)'
 sudo ufw allow 443/tcp comment 'HTTPS'
-# Traefik dashboard — localhost only; do not expose publicly
 sudo ufw --force enable
 echo "    UFW status:"
 sudo ufw status numbered
@@ -138,7 +137,7 @@ chmod 600 letsencrypt/acme.json
 if [[ ! -f .env ]]; then
   echo "==> Creating .env from .env.example..."
   cp .env.example .env
-  echo "    Edit .env and set SECRET_KEY, POSTGRES_PASSWORD, FIRST_SUPERUSER_PASSWORD."
+  echo "    Edit .env and set DOMAIN, ACME_EMAIL, SECRET_KEY, POSTGRES_PASSWORD, FIRST_SUPERUSER_PASSWORD."
 else
   echo "==> .env already exists — left unchanged."
 fi
@@ -150,13 +149,10 @@ echo " VM setup complete"
 echo "============================================"
 echo
 echo "Before first deploy:"
-echo "  1. Edit compose.yml — set DOMAIN, FRONTEND_HOST, BACKEND_CORS_ORIGINS"
-echo "  2. Edit compose.traefik.yml — set Let's Encrypt email (acme.email=...)"
-echo "  3. Edit .env — production secrets (POSTGRES_PASSWORD, SECRET_KEY, …)"
-echo "  4. DNS A records → this VM public IP:"
+echo "  1. Edit .env — DOMAIN, ACME_EMAIL and your own secrets (SECRET_KEY, POSTGRES_PASSWORD, …)"
+echo "  2. DNS A records → this VM public IP:"
 echo "       @     → https://<domain>        (frontend)"
 echo "       api   → https://api.<domain>    (backend)"
-echo "       adminer → optional DB UI"
 echo
 echo "Deploy:"
 echo "  bash __ctrl__/remote/start-prod.sh"
